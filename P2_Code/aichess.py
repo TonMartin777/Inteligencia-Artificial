@@ -566,10 +566,14 @@ class Aichess():
         # If the black king is in check, reward this state.
         if self.isWatchedBk(currentState):
             value += 20
+            if self.allBkMovementsWatched(currentState):
+                value += 1000
 
         # If the white king is in check, penalize this state.
         if self.isWatchedWk(currentState):
             value -= 20
+            if self.allWkMovementsWatched(currentState):
+                value -= 1000
 
         # If the current player is Black, invert the heuristic value.
         if not color:
@@ -672,11 +676,17 @@ class Aichess():
         currentState = self.getCurrentState()        
         is_white_turn = True # True = Blanques, False = Negres
         turns = 0
+        winner = "Empat"
 
         # Sempre que no s'hagi guanyat
         while not self.isWhiteInCheckMate(currentState) and not self.isBlackInCheckMate(currentState):
             if len(currentState) == 2:
                 print("La partida acaba en empat (només queden els dos reis)")
+                winner = "Empat (2 reis)"
+                break
+            if turns >= 60:
+                print("La partida acaba en empat (límit de torns assolit)")
+                winner = "Empat (límit torns)"
                 break
             
             # S'indica el torn actual
@@ -688,33 +698,41 @@ class Aichess():
             self.newBoardSim(currentState) # S'actualitza el tauler
             self.listVisitedSituations.append((is_white_turn, self.copyState(currentState)))
             
-            # Es fa servir minimax en cada jugador per trobar la jugada més òptima
+            # Ambdós jugadors utilitzen poda alfa-beta
             if is_white_turn:
                 eval_best = -9000
                 state_best = None
+                alpha = -9000
+                beta = 9000
                 for state_next in self.getValidNextStates(currentState, True):
                     if not self.isVisitedSituation(False, state_next):
 
-                        eval_next = self.expectimaxeval(state_next, depthWhite - 1, False) # Evaluació blanques
+                        eval_next = self.alphabetaeval(state_next, depthWhite - 1, False, alpha, beta) # Evaluació blanques
 
                         if eval_next > eval_best:
                             eval_best, state_best = eval_next, state_next
+                            alpha = max(alpha, eval_best)
             else:
                 eval_best = 9000
                 state_best = None
+                alpha = -9000
+                beta = 9000
                 for state_next in self.getValidNextStates(currentState, False):
                     if not self.isVisitedSituation(True, state_next):
 
-                        eval_next = self.alphabetaeval(state_next, depthBlack - 1, True, -9000, 9000) # Evaluació negres
+                        eval_next = self.alphabetaeval(state_next, depthBlack - 1, True, alpha, beta) # Evaluació negres
 
                         if eval_next < eval_best:
                             eval_best, state_best = eval_next, state_next
+                            beta = min(beta, eval_best)
+            
             # 老师看看吧 (cat. - mira profe)
             # Tot en una linea!
             # state_best = [max((self.eval(state_next, depthWhite - 1, False), state_next) for state_next in self.getValidNextStates(currentState, True))[1] if is_white_turn else min((self.eval(state_next, depthBlack - 1, True), state_next) for state_next in self.getValidNextStates(currentState, False))[1]]
             
             if state_best is None:
                 print("La partida acaba en empat")
+                winner = "Empat (ofegat/repetició)"
                 break
 
             # Troba el moviment per passar del tauler actual al millor
@@ -725,6 +743,7 @@ class Aichess():
                 self.chess.move(start_pos, end_pos) # S'executa el moviment
             else:
                 print("ERROR: No s'ha pogut calcular el moviment")
+                winner = "Error"
                 break
 
             # Es passa al seguent torn, i es canvia el jugador
@@ -732,6 +751,18 @@ class Aichess():
             self.chess.board.print_board()
             is_white_turn = not is_white_turn
             turns += 1 
+
+        if self.isBlackInCheckMate(currentState):
+            print("Guanyen les blanques per escac i mat!")
+            winner = "Blanques (Escac i mat)"
+        elif self.isWhiteInCheckMate(currentState):
+            print("Guanyen les negres per escac i mat!")
+            winner = "Negres (Escac i mat)"
+
+        return winner, turns
+
+    def alphaBetaPoda(self, depthWhite, depthBlack):
+        return self.minimaxGame(depthWhite, depthBlack)
 
     def eval(self, state, depth, is_white_turn):
         if depth == 0:
@@ -762,7 +793,13 @@ class Aichess():
     def alphabetaeval(self, state, depth, is_white_turn, alpha, beta):
         if depth == 0:
             return self.heuristica(state, True)
-        next_states = self.getValidNextStates(state, is_white_turn) 
+        next_states = self.getValidNextStates(state, is_white_turn)
+        if not next_states:
+            if is_white_turn and self.isWatchedWk(state):
+                return -1000 - depth
+            if not is_white_turn and self.isWatchedBk(state):
+                return 1000 + depth
+            return 0
         if is_white_turn:
             eval_best = -9000   
             for state_next in next_states:
@@ -804,28 +841,41 @@ class Aichess():
                 if eval_next < eval_best:
                     eval_best = eval_next
             return eval_best
+
+
 if __name__ == "__main__":
-    # if len(sys.argv) < 2:
-    #     sys.exit(usage())
+    import time
 
-    # Initialize an empty 8x8 chess board
-    TA = np.zeros((8, 8))
+    results = []
+    idx = 1
 
+    # Simulacions variant la profunditat de l'1 al 5 per a tots dos equips
+    for depthW in range(1, 6):
+        for depthB in range(1, 6):
+            print(f"\n{'=' * 55}")
+            print(f"Simulació {idx}: Profunditat Blanques = {depthW} | Profunditat Negres = {depthB}")
+            print(f"{'=' * 55}")
 
-    # Load initial positions of the pieces
-    TA = np.zeros((8, 8))
-    TA[7][0] = 2   
-    TA[7][5] = 6   
-    TA[0][7] = 8   
-    TA[0][5] = 12  
+            # Load initial positions of the pieces
+            TA = np.zeros((8, 8))
+            TA[7][0] = 2   
+            TA[7][5] = 6   
+            TA[0][7] = 8   
+            TA[0][5] = 12  
 
-    # Initialise board and print
-    print("stating AI chess... ")
-    aichess = Aichess(TA, True)
+            aichess = Aichess(TA, True)
+            aichess.chess.boardSim.print_board()
 
-    print("printing board")
-    aichess.chess.boardSim.print_board()
-    
-    # Run exercise 1
-    aichess.minimaxGame(4,4)
-    # Add code to save results and continue with other exercises
+            t_start = time.time()
+            winner, turns = aichess.alphaBetaPoda(depthW, depthB)
+            elapsed = time.time() - t_start
+
+            results.append((idx, depthW, depthB, winner, turns, elapsed))
+            idx += 1
+
+    print("\n" + "=" * 80)
+    print(f"{'Simulació':<10} | {'Prof. Blanques':<14} | {'Prof. Negres':<12} | {'Resultat':<24} | {'Torns':<6} | {'Temps (s)':<9}")
+    print("-" * 80)
+    for idx, depthW, depthB, winner, turns, elapsed in results:
+        print(f"{idx:<10} | {depthW:<14} | {depthB:<12} | {winner:<24} | {turns:<6} | {elapsed:<9.2f}")
+    print("=" * 80)
