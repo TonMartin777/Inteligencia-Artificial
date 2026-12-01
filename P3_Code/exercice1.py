@@ -145,7 +145,7 @@ def extract_optimal_path(Q, max_steps=50):
 
 def print_q_table(Q, title="Q-Table"):
     print(f"\n=== {title} ===")
-    print(f"{'Estado':<10} {'UP':>9} {'DOWN':>9} {'LEFT':>9} {'RIGHT':>9}")
+    print(f"{'Estat':<10} {'UP':>9} {'DOWN':>9} {'LEFT':>9} {'RIGHT':>9}")
     print("-" * 50)
     for r in range(ROWS, 0, -1):
         for c in range(1, COLS + 1):
@@ -158,8 +158,8 @@ def print_q_table(Q, title="Q-Table"):
 
 def run_experiment(name, reward_fn, alpha, gamma, epsilon, stochastic=False):
     print("\n" + "=" * 60)
-    print(f"EXPERIMENTO: {name}")
-    print(f"Parámetros: alpha={alpha}, gamma={gamma}, epsilon={epsilon}, stochastic={stochastic}")
+    print(f"EXPERMIENT: {name}")
+    print(f"Paràmetres: alpha={alpha}, gamma={gamma}, epsilon={epsilon}, stochastic={stochastic}")
     print("=" * 60)
 
     random.seed(42)
