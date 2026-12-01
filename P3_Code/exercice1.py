@@ -81,35 +81,47 @@ def choose_action(Q, state, epsilon):
     return random.choice(best_actions)
 
 # Entrena Q-Learning fins que la millora sigui menor a la tolerància
-def q_learning(reward_fn,alpha=0.1,gamma=0.9,epsilon=0.2,stochastic=False,success_prob=0.99,max_episodes=5000,tol=1e-4,patience=20,):
+def q_learning(reward_fn,alpha=0.1,gamma=0.9,epsilon=0.2,
+               stochastic=False,success_prob=0.99,
+               max_episodes=5000,tol=1e-4,patience=20,):
+    
+    # Inicialitzem
     Q = init_q_table()
     history = [(0, copy.deepcopy(Q))]
     stable_episodes = 0
     converged_episode = max_episodes
 
-    for ep in range(1, max_episodes + 1):
+    for episode_number in range(1, max_episodes + 1):
+        # Comencem un episodi de cerca
         state = START
         max_delta = 0.0
 
+        # Iterem sobre la formula d'iteració
         while state != GOAL:
+            # Triem la següent acció i estat
             action = choose_action(Q, state, epsilon)
             next_state, _ = step(state, action, stochastic=stochastic, success_prob=success_prob)
+            # Recompensa del següent estat
             r = reward_fn(next_state)
 
+            # Millor opció per l'estat següent => Q(s', a')
             max_next_q = 0.0 if next_state == GOAL else max(Q[next_state].values())
+
+            # Apliquem la formula d'iteració
             old_q = Q[state][action]
             new_q = old_q + alpha * (r + gamma * max_next_q - old_q)
             Q[state][action] = new_q
 
+            # Actualitzem el canvi màxim si cal i guardem el nou estat
             max_delta = max(max_delta, abs(new_q - old_q))
             state = next_state
 
-        history.append((ep, copy.deepcopy(Q)))
+        history.append((episode_number, copy.deepcopy(Q)))
 
         if max_delta < tol:
             stable_episodes += 1
             if stable_episodes >= patience:
-                converged_episode = ep
+                converged_episode = episode_number
                 break
         else:
             stable_episodes = 0
@@ -142,6 +154,16 @@ def extract_optimal_path(Q, max_steps=50):
 
     return path_actions, path_states
 
+# debug
+
+def print_action_table(rows, cols, Q):
+    for i in range(rows, 0 , -1):
+        for j in range(1, cols + 1):
+            try:
+                print(max(Q[j, i], key=Q[j, i].get).ljust(5) + " ", end= "")
+            except:
+                print("X".ljust(5) + " ", end = "")
+        print()
 
 def print_q_table(Q, title="Q-Table"):
     print(f"\n=== {title} ===")
@@ -174,11 +196,14 @@ def run_experiment(name, reward_fn, alpha, gamma, epsilon, stochastic=False):
     labels = ["Inicial", "Intermig 1", "Intermig 2", "Final"]
     for label, (snap_ep, snap_q) in zip(labels, snapshots):
         print_q_table(snap_q, f"{label} (Iteració {snap_ep})")
+        print_action_table(ROWS, COLS, snap_q)
 
     actions, states = extract_optimal_path(Q)
     print(f"\nConvergència trobada a l'iteració: {ep}")
     print(f"Camí d'accions òptim: {actions}")
-    print(f"Camino de estados: {states}")
+    print(f"Camí d'estats: {states}")
+    print(f"diagrama d'accions preferides segons la política obtinguda")
+    print_action_table(ROWS, COLS, Q)
 
 if __name__ == "__main__":
     run_experiment("Apartat A", reward_basic, alpha=0.2, gamma=0.9, epsilon=0.2, stochastic=False)
