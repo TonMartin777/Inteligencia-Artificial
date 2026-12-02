@@ -205,7 +205,26 @@ def run_experiment(name, reward_fn, alpha, gamma, epsilon, stochastic=False):
     print(f"diagrama d'accions preferides segons la política obtinguda")
     print_action_table(ROWS, COLS, Q)
 
+def find_best_parameters():
+    min_ep = 2**64
+    for alpha in [x/10 for x in range(1, 11)]:
+        for gamma in [x/10 for x in range(1, 11)]:
+            for epsilon in [x/10 for x in range(1, 11)]:
+                Q, ep, snapshots = q_learning(
+                    reward_fn=reward_fn,
+                    alpha=alpha,
+                    gamma=gamma,
+                    epsilon=epsilon,
+                    stochastic=True,
+                )
 if __name__ == "__main__":
-    run_experiment("Apartat A", reward_basic, alpha=0.2, gamma=0.9, epsilon=0.2, stochastic=False)
+
+    # Apartat A
+    # i
+    alpha, gamma, epsilon = 0.99, 0.9, 0.2
+    run_experiment("Apartat A", reward_basic, alpha = 0.2, gamma=0.9, epsilon=0.2, stochastic=False)
+    # ii
+    find_best_parameters()
+    # iii
     # run_experiment("Apartat B", reward_distance, alpha=0.2, gamma=0.9, epsilon=0.2, stochastic=False)
     # run_experiment("Apartat C", reward_basic, alpha=0.1, gamma=0.9, epsilon=0.2, stochastic=True)
