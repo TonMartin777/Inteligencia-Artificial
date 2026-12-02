@@ -813,6 +813,7 @@ class Aichess():
                 steps += 1
 
             if episode_number % 1000 == 0:
+                if episode_number % 250 == 0:
                 history.append((episode_number, copy.deepcopy(Q)))
 
             if max_delta < tol:
@@ -833,11 +834,25 @@ class Aichess():
             history[-1],
         ]
         return Q, converged_episode, snapshots
+
     def reward_a(self, state, final_states):
         if state in final_states:
             return 100
         else:
             return -1
+    
+    def reward_b(self, state, final_states):
+        if state in final_states:
+            return 100
+
+        rook_pos, king_pos = state
+        # Distancia real en movimientos de rey hasta (2, 4)
+        d_king = max(abs(king_pos[0] - 2), abs(king_pos[1] - 4))
+        # 0 si la torre ya está en fila 0 a salvo del rey negro, 1 en caso contrario
+        d_rook = 0 if (rook_pos[0] == 0 and abs(rook_pos[1] - 4) > 1) else 1
+
+        # Penalización proporcional a la heurística (mínimo -1 para evitar bucles de coste 0)
+        return -max(1, d_king + d_rook)
 
     def extract_optimal_path(self, Q, start =((7,0),(7,4)), max_steps = 50):
         state = start
@@ -886,6 +901,7 @@ class Aichess():
             return 100
         return -self.h(state)
 
+    def run_experiment(self, name, reward_fn, alpha, gamma, epsilon, stochastic=False, success_prob=0.99):
     def run_experiment(self, name, reward_fn, alpha, gamma, epsilon, stochastic=False):
         print(len(self.get_all_states()))
         print("\n" + "=" * 60)
@@ -907,6 +923,16 @@ class Aichess():
             print(f"Camí d'accions òptim: {actions}")
             print(f"Camí d'estats: {states}")
 
+        for state in states:
+            self.print_state(state)
+
+        labels = ["Inicial", "Intermedia 1", "Intermedia 2", "Final"]
+        for label, (snap_ep, snap_q) in zip(labels, snapshots):
+            print(f"\n=== {label} (Episodio {snap_ep}) ===")
+            for s in states[:-1]:  # Todos los estados del camino óptimo menos el jaque mate
+                best_a = max(snap_q[s], key=snap_q[s].get)
+                print(f"Estado {s} -> Mejor acción: {best_a} | Q = {snap_q[s][best_a]:.2f}")
+
             for state in states:
                 self.print_state(state)
             print(f"longitud del camí: {len(actions)}")
@@ -923,6 +949,14 @@ if __name__ == "__main__":
                            gamma,
                            epsilon,
                            stochastic)
+    aichess.run_experiment(
+        "Exercici 2c - Drunken Sailor",
+        aichess.reward_b,
+        alpha=0.1,
+        gamma=0.9,
+        epsilon=0.3,
+        stochastic=True,
+        success_prob=0.95)
 
     """
     print("\n" + "=" * 80)
