@@ -96,7 +96,7 @@ def q_learning(reward_fn,alpha=0.1,gamma=0.9,epsilon=0.2,
         state = START
         max_delta = 0.0
 
-        # Iterem sobre la formula d'iteració
+        # Apliquem la formula d'iteració
         while state != GOAL:
             # Triem la següent acció i estat
             action = choose_action(Q, state, epsilon)
@@ -206,25 +206,29 @@ def run_experiment(name, reward_fn, alpha, gamma, epsilon, stochastic=False):
     print_action_table(ROWS, COLS, Q)
 
 def find_best_parameters():
-    min_ep = 2**64
-    for alpha in [x/10 for x in range(1, 11)]:
+    min_ep = (2**64, 0,0,0)
+    for alpha in [x/10 for x in range(5, 11)]:
         for gamma in [x/10 for x in range(1, 11)]:
-            for epsilon in [x/10 for x in range(1, 11)]:
+            for epsilon in [x/10 for x in range(1, 6)]:
                 Q, ep, snapshots = q_learning(
-                    reward_fn=reward_fn,
+                    reward_fn=reward_basic,
                     alpha=alpha,
                     gamma=gamma,
                     epsilon=epsilon,
                     stochastic=True,
                 )
+                print(alpha, gamma, epsilon, ep, min_ep)
+                min_ep = min(min_ep,(ep, alpha, gamma, epsilon) )
+    return min_ep
 if __name__ == "__main__":
 
     # Apartat A
     # i
-    alpha, gamma, epsilon = 0.99, 0.9, 0.2
-    run_experiment("Apartat A", reward_basic, alpha = 0.2, gamma=0.9, epsilon=0.2, stochastic=False)
-    # ii
-    find_best_parameters()
-    # iii
-    # run_experiment("Apartat B", reward_distance, alpha=0.2, gamma=0.9, epsilon=0.2, stochastic=False)
+    alpha, gamma, epsilon = 0.2, 0.9, 0.2
+    run_experiment("Apartat A", reward_basic, alpha, gamma, epsilon, stochastic=False)
+    # ii, iii
+    # print(find_best_parameters())
+    # Apartat B
+    # i
+    run_experiment("Apartat B", reward_distance, alpha, gamma, epsilon, stochastic=False)
     # run_experiment("Apartat C", reward_basic, alpha=0.1, gamma=0.9, epsilon=0.2, stochastic=True)
