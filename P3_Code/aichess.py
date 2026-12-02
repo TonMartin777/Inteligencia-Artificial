@@ -680,7 +680,7 @@ class Aichess():
             for rook2 in range(8):
                 for king1 in range(8):
                         for king2 in range(8):
-                            if len(pos := [(rook1,rook2),(king1,king2),(0,4)]) == len(set(pos)):
+                            if len(pos := [(rook1,rook2),(king1,king2),(0,4)]) == len(set(pos)) and not (king1 <= 1 and abs(king2 - 4) <= 1):
                                 states.append(((rook1,rook2),(king1,king2)))
         return states
 
@@ -765,28 +765,35 @@ class Aichess():
     
     def q_learning(self, reward_fn,alpha=0.1,gamma=0.9,epsilon=0.2,
                 stochastic=False,success_prob=0.99,
-                max_episodes=5000,tol=1e-4,patience=20,):
+                max_episodes=5000,tol=1e-3,patience=20, 
+                epsilon_decay = 0.9999, epsilon_minimum = 0.01):
         
         
         # Inicialitzem
-
         Q = self.init_q_table()
         history = [(0, copy.deepcopy(Q))]
         stable_episodes = 0
         converged_episode = max_episodes
+        
+        a, g, e = alpha, gamma, epsilon
         for episode_number in range(1, max_episodes + 1):
-            print(episode_number)
-            if episode_number % 100 == 0:
-                print(episode_number)
+            
+
+            
 
             state = ((7,0),(7,4))
             max_delta = 0.0
 
+            
+
             steps = 0
+
+            # Decaim epsilon per estabilitzar la cerca a prop del final
+            e = max(epsilon_minimum, e * epsilon_decay)
             # Apliquem la formula d'iteració
-            while state not in self.FINAL_STATES and steps < 100:
+            while state not in self.FINAL_STATES and steps < 200:
                 # Triem la següent acció i estat
-                action = self.choose_action(Q, state, epsilon)
+                action = self.choose_action(Q, state, e)
                 next_state, _ = self.step(state, action, stochastic=stochastic, success_prob=success_prob)
                 # Recompensa del següent estat
                 r = reward_fn(next_state, self.FINAL_STATES)
@@ -796,7 +803,7 @@ class Aichess():
 
                 # Apliquem la formula d'iteració
                 old_q = Q[state][action]
-                new_q = old_q + alpha * (r + gamma * max_next_q - old_q)
+                new_q = old_q + a * (r + g * max_next_q - old_q)
                 Q[state][action] = new_q
 
                 # Actualitzem el canvi màxim si cal i guardem el nou estat
@@ -804,7 +811,9 @@ class Aichess():
                 state = next_state
 
                 steps += 1
-            history.append((episode_number, copy.deepcopy(Q)))
+
+            if episode_number % 1000 == 0:
+                history.append((episode_number, copy.deepcopy(Q)))
 
             if max_delta < tol:
                 stable_episodes += 1
@@ -846,21 +855,6 @@ class Aichess():
             path_states.append(state)
             path_actions.append(best_action)
         return path_states, path_actions
-    
-    # Retorna un objecte Aichess representata pel nostre estat
-    def state_to_board(self, state):
-        TA = np.zeros((8,8))
-
-        rook_pos = state[0]
-        king_pos = state[1]
-
-        TA[rook_pos[0]][rook_pos[1]] = 2   
-        TA[king_pos[0]][king_pos[1]] = 6   
-
-        TA[0][5] = 12
-
-        newboard = Aichess(TA, True)
-        return newboard
 
     # Imprimir estat
     def print_state(self, state):
@@ -871,37 +865,60 @@ class Aichess():
         self.newBoardSim([[rook_pos[0], rook_pos[1], 2], [king_pos[0], king_pos[1], 6], [0, 4, 12]])
         self.chess.boardSim.print_board()
 
+    # Heurística per calcular la distància de Chebyshev entre l'estat actual i el checkmate
+    # L'estat és ((fila_torre, col_torre), (fila_rei, col_rei)); el rei negre és fix a (0,4)
+    def h(self, state):
+        rook_pos, king_pos = state
+
+        # Usem distancia de Chebyshev, quantitat de moviments del rei per arribar a la nostra casella
+        h_king = max(abs(king_pos[0] - 2), abs(king_pos[1] - 4))
+
+        # Llista amb totes les columnes on, si la torre esta ala fila 0, es fa checkmate
+        target_rook_cols = [0, 1, 2, 6, 7]
+
+        # Calcula la quantitat de moviments necessaria per arribar a una columna i fila valida
+        h_rook = int((rook_pos[0] != 0)) + int((rook_pos[1] not in target_rook_cols ))
+        return h_king + h_rook
+
+    # Recompensa basada en l'heurística: com més a prop del checkmate, menys penalització
+    def reward_h(self, state, final_states):
+        if state in final_states:
+            return 100
+        return -self.h(state)
+
     def run_experiment(self, name, reward_fn, alpha, gamma, epsilon, stochastic=False):
+        print(len(self.get_all_states()))
         print("\n" + "=" * 60)
-        print(f"EXPERMIENT: {name}")
+        print(f"EXPERIMENT: {name}")
         print(f"Paràmetres: alpha={alpha}, gamma={gamma}, epsilon={epsilon}, stochastic={stochastic}")
         print("=" * 60)
+        for seed in [0, 1, 4, 42]:
+            random.seed(seed)
+            Q, ep, snapshots = self.q_learning(
+                reward_fn=reward_fn,
+                alpha=alpha,
+                gamma=gamma,
+                epsilon=epsilon,
+                stochastic=stochastic,
+            )
 
-        random.seed(42)
-        Q, ep, snapshots = self.q_learning(
-            reward_fn=self.reward_a,
-            alpha=alpha,
-            gamma=gamma,
-            epsilon=epsilon,
-            stochastic=stochastic,
-        )
+            states, actions = self.extract_optimal_path(Q)
+            print(f"\nConvergència trobada a l'iteració: {ep}")
+            print(f"Camí d'accions òptim: {actions}")
+            print(f"Camí d'estats: {states}")
 
-        states, actions = self.extract_optimal_path(Q)
-        print(f"\nConvergència trobada a l'iteració: {ep}")
-        print(f"Camí d'accions òptim: {actions}")
-        print(f"Camí d'estats: {states}")
-
-        for state in states:
-            self.print_state(state)
+            for state in states:
+                self.print_state(state)
+            print(f"longitud del camí: {len(actions)}")
 if __name__ == "__main__":
 
     aichess = Aichess(np.zeros((8,8)), False)
 
-    alpha, gamma, epsilon = 0.2, 0.9, 0.3
+    alpha, gamma, epsilon = 1, 0.9, 0.3
     stochastic = False
 
     aichess.run_experiment("Exercici 2", 
-                           aichess.reward_a,
+                           aichess.reward_h,
                            alpha,
                            gamma,
                            epsilon,
